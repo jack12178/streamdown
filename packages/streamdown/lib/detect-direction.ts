@@ -74,6 +74,44 @@ const stripHtmlComments = (text: string): string => {
   }
 };
 
+const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+/** Return the start of a still-open Markdown fence, if one exists. */
+const findUnclosedFence = (text: string, streaming: boolean): number => {
+  let marker = "";
+  let fenceLength = 0;
+  let openStart = -1;
+  let lineStart = 0;
+
+  for (;;) {
+    const newline = text.indexOf("\n", lineStart);
+    const line = text.slice(lineStart, newline === -1 ? text.length : newline);
+    const match = OPENING_FENCE.exec(line);
+    if (marker) {
+      if (
+        match?.[1][0] === marker &&
+        match[1].length >= fenceLength &&
+        match[2].trim() === ""
+      ) {
+        marker = "";
+      }
+    } else if (
+      match &&
+      (match[1].length >= FENCE_LENGTH ||
+        (streaming && newline === -1 && match[1][0] === "`")) &&
+      !(match[1][0] === "`" && match[2].includes("`"))
+    ) {
+      marker = match[1][0];
+      fenceLength = match[1].length;
+      openStart = lineStart;
+    }
+    if (newline === -1) {
+      return marker ? openStart : -1;
+    }
+    lineStart = newline + 1;
+  }
+};
+
 /**
  * Detect text direction by counting strong characters in the text.
  * Ties use the first strong character, preserving intuitive behavior for
@@ -90,7 +128,10 @@ const stripHtmlComments = (text: string): string => {
  * @returns "rtl" if RTL strong characters are the majority, "ltr" otherwise
  */
 const detectDirection = (text: string, byMajority: boolean): "ltr" | "rtl" => {
-  const withoutCode = stripFencedCode(text).replace(/`[^`]*`/g, "");
+  const unclosedFence = findUnclosedFence(text, !byMajority);
+  const textBeforeCode =
+    unclosedFence === -1 ? text : text.slice(0, unclosedFence);
+  const withoutCode = stripFencedCode(textBeforeCode).replace(/`[^`]*`/g, "");
   const stripped = stripHtmlComments(withoutCode)
     .replace(/<\/?[A-Za-z][\w:-]*(?:\/|\s(?:"[^"]*"|'[^']*'|[^"'<>])*)?>/g, "") // HTML / custom tags
     .replace(/^#{1,6}\s+/gm, "") // headings

@@ -60,10 +60,34 @@ describe("detectTextDirection", () => {
     ).toBe("rtl");
   });
 
+  it("ignores code after a longer valid closing fence", () => {
+    expect(
+      detectTextDirection("این یک نمونه است.\n\n````js\n``` inside code\n````")
+    ).toBe("rtl");
+  });
+
+  it("ignores code inside an unclosed streaming fence", () => {
+    expect(
+      detectTextDirection("این یک نمونه است.\n\n```js\nconst example = true;")
+    ).toBe("rtl");
+    expect(
+      detectStreamingTextDirection(
+        "این یک نمونه است.\n\n```js\nconst example = true;"
+      )
+    ).toBe("rtl");
+  });
+
+  it("ignores streaming code even when its fence arrives in pieces", () => {
+    expect(detectStreamingTextDirection("مرحبا\n``")).toBe("rtl");
+    expect(
+      detectStreamingTextDirection("مرحبا\n``js\nconst example = true;")
+    ).toBe("rtl");
+    expect(detectStreamingTextDirection("مرحبا\n``js`")).toBe("rtl");
+  });
+
   it("handles Thaana script", () => {
     expect(detectTextDirection("ދިވެހި")).toBe("rtl");
   });
-
   it("handles inline code", () => {
     expect(detectTextDirection("`code` مرحبا")).toBe("rtl");
   });
